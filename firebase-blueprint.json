@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Private user account record isolating PII such as email.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address stored privately."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII aspirant study profile visible to peers for following and leaderboards.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the aspirant."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public aspirant name."
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique lowercase aspirant handle without @ (3-24 chars)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short aspirant bio."
+        },
+        "examsPreparing": {
+          "type": "array",
+          "description": "List of target exams (e.g., UPSC CSE, UPPCS)."
+        },
+        "daysStudied": {
+          "type": "integer",
+          "description": "Total active days studied."
+        },
+        "currentlyStudying": {
+          "type": "string",
+          "description": "Current active study topic or book."
+        },
+        "studyMinutesToday": {
+          "type": "integer",
+          "description": "Auto-recorded active study minutes today (non-editable)."
+        },
+        "totalStudyMinutes": {
+          "type": "integer",
+          "description": "Cumulative verified study minutes recorded by real foreground study time (non-editable)."
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "description": "UTC date string (YYYY-MM-DD) of the latest verified study session."
+        },
+        "lastStudyRecordedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last verified study minute heartbeat."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Total XP earned from reading current affairs and quizzes."
+        },
+        "readCount": {
+          "type": "integer",
+          "description": "Number of current affairs completed."
+        },
+        "quizzesAnswered": {
+          "type": "integer",
+          "description": "Total quiz questions answered."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Current daily streak count."
+        },
+        "rankTitle": {
+          "type": "string",
+          "description": "Current UPSC preparation rank tier."
+        },
+        "completedAffairIds": {
+          "type": "array",
+          "description": "Bounded list of completed current affair IDs."
+        },
+        "completedAffairTitles": {
+          "type": "array",
+          "description": "Bounded list of completed current affair titles for friends feed."
+        },
+        "avatarIndex": {
+          "type": "integer",
+          "description": "Index of avatar color palette."
+        },
+        "avatarBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG avatar encoded as Base64 string."
+        },
+        "discoverable": {
+          "type": "boolean",
+          "description": "Whether this aspirant appears in the peer discovery directory."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "username",
+        "bio",
+        "examsPreparing",
+        "daysStudied",
+        "currentlyStudying",
+        "studyMinutesToday",
+        "totalStudyMinutes",
+        "lastStudyDate",
+        "lastStudyRecordedAt",
+        "points",
+        "readCount",
+        "quizzesAnswered",
+        "streakDays",
+        "rankTitle",
+        "completedAffairIds",
+        "completedAffairTitles",
+        "avatarIndex",
+        "avatarBase64",
+        "discoverable",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FollowRecord": {
+      "title": "FollowRecord",
+      "description": "Tracks a peer followed by the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "targetUserId": {
+          "type": "string",
+          "description": "Followed friend UID."
+        },
+        "targetName": {
+          "type": "string",
+          "description": "Cached display name of the followed friend."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "targetUserId", "targetName", "createdAt", "updatedAt"]
+    },
+    "ReadAffairRecord": {
+      "title": "ReadAffairRecord",
+      "description": "Records a current affair completed by the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "affairId": {
+          "type": "string",
+          "description": "Identifier of the completed current affair."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the current affair."
+        },
+        "paper": {
+          "type": "string",
+          "description": "GS paper category (GS-1, GS-2, GS-3, IR)."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "XP awarded for completing this item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "affairId", "title", "paper", "xpEarned", "createdAt", "updatedAt"]
+    },
+    "QuizAttemptRecord": {
+      "title": "QuizAttemptRecord",
+      "description": "Records a completed daily quiz session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "quizId": {
+          "type": "string",
+          "description": "Daily quiz identifier."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions in the quiz."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "XP earned in this quiz."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "quizId", "score", "totalQuestions", "xpEarned", "createdAt", "updatedAt"]
+    },
+    "StudySessionRecord": {
+      "title": "StudySessionRecord",
+      "description": "Immutable verified foreground study interval recorded automatically by the app.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "minutes": {
+          "type": "integer",
+          "description": "Verified minutes recorded in this interval (1-5)."
+        },
+        "studyDate": {
+          "type": "string",
+          "description": "UTC date string (YYYY-MM-DD)."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Subject or tab active during study."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "minutes", "studyDate", "topic", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUser" },
+      "description": "Private user account document."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII aspirant profiles for friends, discovery, and ranks."
+    },
+    "/users/{userId}/following/{targetUserId}": {
+      "schema": { "$ref": "#/entities/FollowRecord" },
+      "description": "Subcollection of friends followed by the user."
+    },
+    "/users/{userId}/readAffairs/{affairId}": {
+      "schema": { "$ref": "#/entities/ReadAffairRecord" },
+      "description": "Subcollection of current affairs completed by the user."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttemptRecord" },
+      "description": "Subcollection of daily quiz attempts by the user."
+    },
+    "/users/{userId}/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySessionRecord" },
+      "description": "Immutable subcollection of verified active study intervals."
+    }
+  }
+}

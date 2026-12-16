@@ -1,0 +1,303 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidFreshTimestamp(ts) {
+      return ts is timestamp && ts <= request.time && ts >= request.time - duration.value(30, 's');
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidPrivateUser(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 24 &&
+             data.username.matches('^[a-z0-9_.]+$') &&
+             data.bio is string && data.bio.size() <= 200 &&
+             data.examsPreparing is list && data.examsPreparing.size() <= 8 &&
+             (data.examsPreparing.size() == 0 || (data.examsPreparing[0] is string && data.examsPreparing[0].size() <= 30)) &&
+             data.daysStudied is int && data.daysStudied >= 0 && data.daysStudied <= 10000 &&
+             data.currentlyStudying is string && data.currentlyStudying.size() <= 120 &&
+             data.studyMinutesToday is int && data.studyMinutesToday >= 0 && data.studyMinutesToday <= 1440 &&
+             data.totalStudyMinutes is int && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 600000 &&
+             isValidDateString(data.lastStudyDate) &&
+             isValidTimestamp(data.lastStudyRecordedAt) &&
+             data.points is int && data.points >= 0 && data.points <= 1000000 &&
+             data.readCount is int && data.readCount >= 0 && data.readCount <= 10000 &&
+             data.quizzesAnswered is int && data.quizzesAnswered >= 0 && data.quizzesAnswered <= 50000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.rankTitle is string && data.rankTitle.size() >= 1 && data.rankTitle.size() <= 40 &&
+             data.completedAffairIds is list && data.completedAffairIds.size() <= 50 &&
+             (data.completedAffairIds.size() == 0 || (data.completedAffairIds[0] is string && data.completedAffairIds[0].size() <= 80)) &&
+             data.completedAffairTitles is list && data.completedAffairTitles.size() <= 50 &&
+             (data.completedAffairTitles.size() == 0 || (data.completedAffairTitles[0] is string && data.completedAffairTitles[0].size() <= 140)) &&
+             data.avatarIndex is int && data.avatarIndex >= 0 && data.avatarIndex <= 11 &&
+             data.avatarBase64 is string && data.avatarBase64.size() <= 80000 &&
+             data.discoverable is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isBaselineProfileStats(data) {
+      return data.daysStudied == 1 &&
+             data.studyMinutesToday == 0 &&
+             data.totalStudyMinutes == 0 &&
+             data.points == 0 &&
+             data.readCount == 0 &&
+             data.quizzesAnswered == 0 &&
+             data.streakDays == 1 &&
+             isValidFreshTimestamp(data.lastStudyRecordedAt);
+    }
+
+    function isIdentityOnlyUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'displayName', 'username', 'bio', 'examsPreparing',
+        'currentlyStudying', 'avatarIndex', 'avatarBase64',
+        'discoverable', 'updatedAt'
+      ]);
+    }
+
+    function isLegacyBackfillUpdate() {
+      return (!('totalStudyMinutes' in existing()) || !('lastStudyDate' in existing()) || !('lastStudyRecordedAt' in existing())) &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'username', 'avatarBase64', 'totalStudyMinutes',
+               'lastStudyDate', 'lastStudyRecordedAt', 'updatedAt'
+             ]) &&
+             incoming().totalStudyMinutes == 0 &&
+             isValidFreshTimestamp(incoming().lastStudyRecordedAt);
+    }
+
+    function isVerifiedStudyTimeUpdate() {
+      let deltaMin = incoming().totalStudyMinutes - existing().totalStudyMinutes;
+      let elapsedMillis = incoming().lastStudyRecordedAt.toMillis() - existing().lastStudyRecordedAt.toMillis();
+      let sameDay = incoming().lastStudyDate == existing().lastStudyDate;
+      let nextDay = incoming().lastStudyDate > existing().lastStudyDate;
+      let reqServerDay = request.time.year() * 372 + request.time.month() * 31 + request.time.day();
+      let prevServerDay = existing().lastStudyRecordedAt.year() * 372 + existing().lastStudyRecordedAt.month() * 31 + existing().lastStudyRecordedAt.day();
+      return ('lastStudyRecordedAt' in existing()) &&
+             ('lastStudyDate' in existing()) &&
+             ('totalStudyMinutes' in existing()) &&
+             incoming().diff(existing()).affectedKeys().hasOnly([
+               'totalStudyMinutes', 'studyMinutesToday', 'daysStudied',
+               'streakDays', 'lastStudyDate', 'lastStudyRecordedAt', 'updatedAt'
+             ]) &&
+             isValidFreshTimestamp(incoming().lastStudyRecordedAt) &&
+             deltaMin >= 1 && deltaMin <= 5 &&
+             elapsedMillis > 0 &&
+             deltaMin * 60000 <= elapsedMillis + 15000 &&
+             (
+               (
+                 sameDay &&
+                 incoming().daysStudied == existing().daysStudied &&
+                 incoming().streakDays == existing().streakDays &&
+                 incoming().studyMinutesToday == existing().studyMinutesToday + deltaMin
+               ) ||
+               (
+                 nextDay &&
+                 reqServerDay > prevServerDay &&
+                 incoming().daysStudied == existing().daysStudied + 1 &&
+                 incoming().streakDays == existing().streakDays + 1 &&
+                 incoming().studyMinutesToday == deltaMin
+               )
+             );
+    }
+
+    function isActivityCompletionUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+               'points', 'readCount', 'quizzesAnswered', 'rankTitle',
+               'completedAffairIds', 'completedAffairTitles', 'updatedAt'
+             ]) &&
+             incoming().points >= existing().points &&
+             incoming().points - existing().points <= 400 &&
+             incoming().readCount >= existing().readCount &&
+             incoming().readCount - existing().readCount <= 1 &&
+             incoming().quizzesAnswered >= existing().quizzesAnswered &&
+             incoming().quizzesAnswered - existing().quizzesAnswered <= 20;
+    }
+
+    function isValidFollowRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.targetUserId is string && isValidId(data.targetUserId) &&
+             data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 40 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReadAffair(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.affairId is string && isValidId(data.affairId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.paper is string && data.paper.size() >= 1 && data.paper.size() <= 20 &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 200 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 64 &&
+             data.score is int && data.score >= 0 && data.score <= 50 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+             data.score <= data.totalQuestions &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 400 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudySession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.minutes is int && data.minutes >= 1 && data.minutes <= 5 &&
+             isValidDateString(data.studyDate) &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120 &&
+             isValidFreshTimestamp(data.createdAt) &&
+             isValidFreshTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidPrivateUser(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPrivateUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /following/{targetUserId} {
+        allow get: if isOwner(userId) && isValidId(targetUserId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(targetUserId) &&
+                         incoming().targetUserId == targetUserId &&
+                         incoming().keys().hasAll(['userId', 'targetUserId', 'targetName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'targetUserId', 'targetName', 'createdAt', 'updatedAt']) &&
+                         isValidFollowRecord(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(targetUserId) &&
+                         isValidFollowRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().targetUserId == existing().targetUserId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['targetName', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(targetUserId);
+      }
+
+      match /readAffairs/{affairId} {
+        allow get: if isOwner(userId) && isValidId(affairId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(affairId) &&
+                         incoming().affairId == affairId &&
+                         incoming().keys().hasAll(['userId', 'affairId', 'title', 'paper', 'xpEarned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'affairId', 'title', 'paper', 'xpEarned', 'createdAt', 'updatedAt']) &&
+                         isValidReadAffair(incoming());
+        allow update, delete: if false;
+      }
+
+      match /quizAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().keys().hasAll(['userId', 'quizId', 'score', 'totalQuestions', 'xpEarned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'quizId', 'score', 'totalQuestions', 'xpEarned', 'createdAt', 'updatedAt']) &&
+                         isValidQuizAttempt(incoming());
+        allow update, delete: if false;
+      }
+
+      match /studySessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll(['userId', 'minutes', 'studyDate', 'topic', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'minutes', 'studyDate', 'topic', 'createdAt', 'updatedAt']) &&
+                         isValidStudySession(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.discoverable == true;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'username', 'bio', 'examsPreparing', 'daysStudied',
+                         'currentlyStudying', 'studyMinutesToday', 'totalStudyMinutes',
+                         'lastStudyDate', 'lastStudyRecordedAt', 'points', 'readCount',
+                         'quizzesAnswered', 'streakDays', 'rankTitle', 'completedAffairIds',
+                         'completedAffairTitles', 'avatarIndex', 'avatarBase64', 'discoverable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'username', 'bio', 'examsPreparing', 'daysStudied',
+                         'currentlyStudying', 'studyMinutesToday', 'totalStudyMinutes',
+                         'lastStudyDate', 'lastStudyRecordedAt', 'points', 'readCount',
+                         'quizzesAnswered', 'streakDays', 'rankTitle', 'completedAffairIds',
+                         'completedAffairTitles', 'avatarIndex', 'avatarBase64', 'discoverable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPublicProfile(incoming()) &&
+                       isBaselineProfileStats(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isIdentityOnlyUpdate() ||
+                         isLegacyBackfillUpdate() ||
+                         isVerifiedStudyTimeUpdate() ||
+                         isActivityCompletionUpdate()
+                       );
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

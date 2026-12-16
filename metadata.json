@@ -1,0 +1,6 @@
+{
+  "name": "Memeory",
+  "description": "Memeory: UPSC Current Affairs with real internet memes, visual charts, realistic 3D globe, daily Duolingo-style quizzes & PYQs, ranks, and friend tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
